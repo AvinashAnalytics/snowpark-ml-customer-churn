@@ -1,0 +1,545 @@
+{
+  "_comment": "========================================",
+  "_description": "Snowflake Churn Prediction Project - Master Configuration",
+  "_author": "Avinash Rai | Analytics With Anand (AWA)",
+  "_version": "2.0",
+  "_last_updated": "2025-01-11",
+  "_comment_end": "========================================",
+
+  "connection": {
+    "_comment": "Snowflake connection parameters - NEVER commit with real credentials!",
+    "account": "URVOWBF-QBB44119",
+    "user": "AVINASH",
+    "password": "aVINASH@123456",
+    "role": "CHURN_PROJECT_ROLE",
+    "warehouse": "CHURN_WH",
+    "database": "CHURN_DB",
+    "schema": "CHURN_SCHEMA",
+    "authenticator": "snowflake",
+    "_alternative_auth": {
+      "_comment": "For production, use key-pair authentication",
+      "authenticator": "snowflake_jwt",
+      "private_key_path": "~/.ssh/snowflake_rsa_key.p8",
+      "private_key_passphrase": "your_passphrase"
+    }
+  },
+
+  "staging": {
+    "_comment": "Snowflake staging configuration for data upload",
+    "stage_name": "CHURN_DATA_STAGE",
+    "file_format": "CSV_FORMAT",
+    "auto_compress": true,
+    "overwrite": true,
+    "purge_after_load": false
+  },
+
+  "ingestion": {
+    "incremental_load": false,
+    "batch_size": 10000,
+    "max_error_rate": 0.05,
+    "enable_validation": true
+  },
+
+  "tables": {
+    "_comment": "Snowflake table names used throughout the project",
+    
+    "data_tables": {
+      "raw_table": "RAW_ONLINE_RETAIL",
+      "rfm_features_table": "RFM_FEATURES",
+      "churn_labels_table": "CHURN_LABELS",
+      "training_table": "CHURN_TRAINING_DATA",
+      "test_table": "CHURN_TEST_DATA",
+      "predictions_table": "CHURN_PREDICTIONS"
+    },
+    
+    "monitoring_tables": {
+      "validation_results_table": "FEATURE_VALIDATION_RESULTS",
+      "model_metrics_table": "MODEL_PERFORMANCE_METRICS"
+    },
+    
+    "registry_tables": {
+      "_schema": "MODEL_REGISTRY",
+      "model_registry": "MODEL_REGISTRY",
+      "deployment_history": "MODEL_DEPLOYMENT_HISTORY",
+      "performance_tracking": "MODEL_PERFORMANCE_TRACKING"
+    },
+    
+    "automation": {
+      "stream_name": "RAW_DATA_STREAM",
+      "task_retrain": "TASK_RETRAIN_MODEL",
+      "task_predict": "TASK_PREDICT_CHURN"
+    },
+
+    "forecasting_tables": {
+      "_comment": "Time series aggregates and forecast outputs",
+      "timeseries_daily_table": "TS_DAILY_METRICS",
+      "timeseries_weekly_table": "TS_WEEKLY_METRICS",
+      "forecasts_table": "FORECASTS"
+    },
+    
+    "_legacy_flat_mapping": {
+      "_comment": "For backward compatibility - use nested structure above",
+      "raw_table": "RAW_ONLINE_RETAIL",
+      "rfm_features_table": "RFM_FEATURES",
+      "churn_labels_table": "CHURN_LABELS",
+      "training_table": "CHURN_TRAINING_DATA",
+      "test_table": "CHURN_TEST_DATA",
+      "predictions_table": "CHURN_PREDICTIONS",
+      "validation_results_table": "FEATURE_VALIDATION_RESULTS",
+      "model_metrics_table": "MODEL_PERFORMANCE_METRICS",
+      "stream_name": "RAW_DATA_STREAM",
+      "task_retrain": "TASK_RETRAIN_MODEL",
+      "task_predict": "TASK_PREDICT_CHURN"
+    }
+  },
+
+  "forecasting_config": {
+    "_comment": "Time series forecasting settings",
+    "default_series": "revenue",
+    "available_series": ["revenue", "orders", "churn_rate"],
+    "default_granularity": "weekly",
+    "available_granularities": ["daily", "weekly"],
+    "horizon": {
+      "daily": 30,
+      "weekly": 12
+    },
+    "model": {
+      "method": "auto_arima",
+      "seasonal": true,
+      "seasonal_periods": {
+        "daily": 7,
+        "weekly": 52
+      },
+      "confidence_interval": 0.90
+    }
+  },
+
+  "column_mapping": {
+    "_comment": "Map raw dataset columns to standardized names",
+    "INVOICENO": "INVOICE",
+    "STOCKCODE": "STOCK_CODE",
+    "INVOICEDATE": "INVOICE_DATE",
+    "UNITPRICE": "PRICE",
+    "CUSTOMERID": "CUSTOMER_ID",
+    "DESCRIPTION": "DESCRIPTION",
+    "QUANTITY": "QUANTITY",
+    "COUNTRY": "COUNTRY"
+  },
+
+  "rfm_config": {
+    "_comment": "RFM feature engineering configuration",
+    "weights": {
+      "_comment": "RFM score weights (must sum to 1.0)",
+      "recency": 0.3,
+      "frequency": 0.3,
+      "monetary": 0.4
+    },
+    "score_bins": 5,
+    "scoring_method": "quintile",
+    "segment_descriptions": {
+      "Champions": "Bought recently, buy often and spend the most",
+      "Loyal Customers": "Spend good money and buy regularly",
+      "New Customers": "Recent buyers with low frequency",
+      "Big Spenders": "High monetary value but infrequent",
+      "At Risk": "Haven't purchased recently but used to buy frequently",
+      "Can't Lose Them": "Were big spenders but haven't purchased recently",
+      "Lost Customers": "Haven't purchased in a long time",
+      "Regular Customers": "Average customer profile"
+    },
+    "outlier_threshold_std_dev": 3,
+    "min_transactions_for_behavioral": 2,
+    "analysis_date_mode": "auto",
+    "_analysis_date_mode_options": ["auto", "manual", "current"],
+    "manual_analysis_date": null,
+    "clustering": {
+      "enable": true,
+      "columns": ["INVOICE_DATE", "CUSTOMER_ID"]
+    }
+  },
+
+  "churn_config": {
+    "_comment": "Churn label creation configuration",
+    "simple_threshold_days": null,
+    "_simple_threshold_comment": "Set to null for auto-calculation (75th percentile), or specify days (e.g., 90)",
+    "behavioral_multiplier": 2.0,
+    "single_purchase_default_days": null,
+    "_single_purchase_comment": "Set to null for auto-calculation, or specify days",
+    "risk_score_weights": {
+      "recency": 0.4,
+      "frequency": 0.3,
+      "r_score": 0.3
+    },
+    "risk_score_normalization": {
+      "max_recency_days": null,
+      "max_frequency_count": null,
+      "_comment": "Set to null for auto-calculation from data"
+    },
+    "ensemble_voting_threshold": 2,
+    "_ensemble_comment": "Number of methods that must agree (out of 3: simple, behavioral, RFM)",
+    "auto_calculate_thresholds": true,
+    "churn_definition": "ensemble",
+    "_churn_definition_options": ["simple", "behavioral", "rfm", "ensemble"]
+  },
+
+  "validation_config": {
+    "_comment": "Feature validation thresholds",
+    "min_customers_threshold": 100,
+    "acceptable_churn_rate_min": 0.05,
+    "acceptable_churn_rate_max": 0.50,
+    "min_correlation_threshold": 0.15,
+    "max_null_percentage": 0.01,
+    "max_outlier_percentage": 0.05,
+    "enable_validation_persistence": true,
+    "validation_frequency": "on_feature_creation"
+  },
+
+  "model_config": {
+    "_comment": "Machine learning model configuration",
+    
+    "data_split": {
+      "test_size": 0.2,
+      "validation_size": 0.1,
+      "random_state": 42,
+      "stratify": true,
+      "shuffle": true
+    },
+
+    "preprocessing": {
+      "scaling_method": "standard",
+      "_scaling_options": ["standard", "minmax", "robust"],
+      "handle_missing": "fill_zero",
+      "_missing_options": ["fill_zero", "fill_mean", "fill_median", "drop"],
+      "handle_outliers": "keep",
+      "_outlier_options": ["keep", "clip", "remove"]
+    },
+
+    "feature_selection": {
+      "method": "importance",
+      "_method_options": ["all", "importance", "correlation", "recursive"],
+      "importance_threshold": 0.01,
+      "max_features": null,
+      "_max_features_comment": "Set to null to use all features"
+    },
+
+    "class_imbalance": {
+      "method": "scale_pos_weight",
+      "_method_options": ["none", "scale_pos_weight", "smote", "undersample", "class_weight"],
+      "auto_calculate": true,
+      "manual_weight": null,
+      "smote_sampling_strategy": 0.5
+    },
+
+    "hyperparameters": {
+      "_comment": "XGBoost hyperparameters - tuned for churn prediction",
+      "n_estimators": 200,
+      "max_depth": 6,
+      "learning_rate": 0.1,
+      "min_child_weight": 1,
+      "subsample": 0.8,
+      "colsample_bytree": 0.8,
+      "gamma": 0,
+      "reg_alpha": 0.1,
+      "reg_lambda": 1.0,
+      "scale_pos_weight": null,
+      "_scale_pos_weight_comment": "Auto-calculated if null",
+      "early_stopping_rounds": 10,
+      "eval_metric": "logloss",
+      "_eval_metric_options": ["logloss", "auc", "error"]
+    },
+
+    "cross_validation": {
+      "enable": false,
+      "cv_folds": 5,
+      "cv_strategy": "stratified",
+      "_cv_strategy_options": ["stratified", "kfold", "timeseries"]
+    },
+
+    "training": {
+      "verbose": true,
+      "save_checkpoints": true,
+      "checkpoint_frequency": 50,
+      "min_training_samples": 100,
+      "use_gpu": false,
+      "n_jobs": -1
+    },
+
+    "evaluation": {
+      "primary_metric": "f1",
+      "_metric_options": ["accuracy", "precision", "recall", "f1", "roc_auc"],
+      "save_plots": true,
+      "plot_format": "png",
+      "plot_dpi": 300,
+      "generate_shap_values": false,
+      "business_metrics": {
+        "cost_per_campaign": 50,
+        "avg_churn_loss": 500,
+        "calculate_roi": true
+      }
+    },
+
+    "registry": {
+      "_comment": "Model Registry configuration for version control and governance",
+      "enable": true,
+      "database": "CHURN_DB",
+      "schema": "MODEL_REGISTRY",
+      "model_name": "CHURN_PREDICTION_MODEL",
+      
+      "versioning": {
+        "enable": true,
+        "format": "semantic",
+        "_format_options": ["semantic", "timestamp", "incremental"],
+        "_semantic_example": "v1.0.0, v1.1.0, v2.0.0",
+        "_timestamp_example": "v20251105_213225",
+        "auto_increment": true,
+        "allow_overwrite": false
+      },
+      
+      "deployment": {
+        "auto_deploy": false,
+        "auto_deploy_threshold": {
+          "enable": false,
+          "metric": "f1_score",
+          "min_value": 0.80,
+          "improvement_over_production": 0.02,
+          "_improvement_comment": "2% improvement required over current production model"
+        },
+        "deployment_validation": {
+          "require_all_metrics": true,
+          "min_test_samples": 100,
+          "max_inference_time_ms": 1000
+        }
+      },
+      
+      "tracking": {
+        "track_deployment_history": true,
+        "track_performance_over_time": true,
+        "enable_model_lineage": true,
+        "track_hyperparameters": true,
+        "track_feature_importance": true,
+        "track_business_metrics": true
+      },
+      
+      "retention": {
+        "keep_production_models": true,
+        "keep_recent_versions": 10,
+        "archive_after_days": 90,
+        "auto_cleanup_failed": true,
+        "auto_cleanup_after_days": 30
+      },
+      
+      "metadata": {
+        "include_training_metadata": true,
+        "include_evaluation_metrics": true,
+        "include_feature_list": true,
+        "include_hyperparameters": true,
+        "include_data_statistics": true,
+        "include_performance_plots": false,
+        "_performance_plots_comment": "Store plot references, not actual images"
+      },
+      
+      "validation": {
+        "validate_before_registration": true,
+        "required_fields": [
+          "model_type",
+          "framework",
+          "features",
+          "accuracy"
+        ],
+        "prevent_duplicate_versions": true,
+        "check_compatibility": true
+      },
+      
+      "tags": {
+        "_comment": "Default tags applied to registered models",
+        "framework": "Snowpark ML",
+        "use_case": "churn_prediction",
+        "algorithm": "XGBoost",
+        "feature_type": "RFM",
+        "project": "snowpark_churn_project",
+        "owner": "Avinash Rai",
+        "environment": "development"
+      }
+    }
+  },
+
+  "automation": {
+    "_comment": "Automation pipeline configuration for Snowflake Tasks and Streams",
+    
+    "retraining": {
+      "enable": true,
+      "schedule": "USING CRON 0 2 * * 0 America/Los_Angeles",
+      "_schedule_comment": "Every Sunday at 2 AM Pacific Time",
+      "trigger_on_data_change": true,
+      "min_new_records": 1000,
+      "auto_deploy_if_better": false,
+      "notification_webhook": null
+    },
+
+    "prediction": {
+      "enable": true,
+      "schedule": "USING CRON 0 3 * * * America/Los_Angeles",
+      "_schedule_comment": "Daily at 3 AM Pacific Time",
+      "batch_size": 10000,
+      "prediction_table": "CHURN_PREDICTIONS",
+      "overwrite_existing": false,
+      "save_probabilities": true
+    },
+
+    "monitoring": {
+      "enable": true,
+      "data_drift_detection": true,
+      "drift_threshold": 0.1,
+      "performance_tracking": true,
+      "alert_on_degradation": true,
+      "alert_threshold": 0.05,
+      "_alert_threshold_comment": "Alert if metric drops by 5%"
+    }
+  },
+
+  "logging": {
+    "_comment": "Logging configuration for all scripts",
+    "log_level": "INFO",
+    "_log_level_options": ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
+    "log_directory": "../logs",
+    "log_file_prefix": "churn_pipeline",
+    "enable_console_logging": true,
+    "enable_file_logging": true,
+    "log_rotation": {
+      "enable": true,
+      "max_bytes": 10485760,
+      "_max_bytes_comment": "10 MB",
+      "backup_count": 5
+    },
+    "log_format": "%(asctime)s - %(levelname)s - %(message)s",
+    "date_format": "%Y-%m-%d %H:%M:%S"
+  },
+
+  "performance": {
+    "_comment": "Snowflake performance and cost optimization settings",
+    "warehouse_size": "SMALL",
+    "_warehouse_size_options": ["XSMALL", "SMALL", "MEDIUM", "LARGE", "XLARGE"],
+    "auto_suspend_minutes": 5,
+    "auto_resume": true,
+    "enable_query_acceleration": false,
+    "max_workers": 4,
+    "statement_timeout_seconds": 3600,
+    "use_cached_results": true,
+    "clustering": {
+      "enable_automatic_clustering": true,
+      "suspend_clustering_if_idle": true
+    }
+  },
+
+  "paths": {
+    "_comment": "Project directory paths (relative to project root)",
+    "data_dir": "../data",
+    "models_dir": "../models",
+    "outputs_dir": "../outputs",
+    "logs_dir": "../logs",
+    "plots_dir": "../outputs/plots",
+    "notebooks_dir": "../notebooks",
+    "config_dir": "../00_setup"
+  },
+
+  "data_sources": {
+    "_comment": "External data source configuration",
+    "kaggle": {
+      "dataset_name": "lakshmi25npathi/online-retail-dataset",
+      "download_format": "xlsx",
+      "auto_download": false
+    },
+    "local": {
+      "file_name": "online_retail_II.xlsx",
+      "encoding": "utf-8"
+    }
+  },
+
+  "feature_engineering": {
+    "_comment": "Additional feature engineering options",
+    "create_interaction_features": false,
+    "create_polynomial_features": false,
+    "polynomial_degree": 2,
+    "create_time_features": true,
+    "time_features": ["day_of_week", "month", "quarter"],
+    "create_aggregation_features": true,
+    "aggregation_windows": [7, 30, 90]
+  },
+
+  "visualization": {
+    "_comment": "Dashboard and visualization settings",
+    "streamlit": {
+      "enable": true,
+      "port": 8501,
+      "theme": "light",
+      "_theme_options": ["light", "dark"],
+      "auto_refresh_seconds": 300
+    },
+    "powerbi": {
+      "enable": false,
+      "connection_type": "snowflake_connector",
+      "refresh_schedule": "daily"
+    }
+  },
+
+  "notifications": {
+    "_comment": "Notification settings for pipeline events",
+    "enable": false,
+    "email": {
+      "smtp_server": "smtp.gmail.com",
+      "smtp_port": 587,
+      "sender_email": "your_email@example.com",
+      "sender_password": "your_app_password",
+      "recipient_emails": ["recipient@example.com"],
+      "notify_on": ["error", "completion", "model_deployed"]
+    },
+    "slack": {
+      "webhook_url": null,
+      "channel": "#ml-alerts",
+      "notify_on": ["error", "model_deployed"]
+    }
+  },
+
+  "security": {
+    "_comment": "Security and compliance settings",
+    "encrypt_model_artifacts": false,
+    "mask_sensitive_features": [],
+    "audit_logging": true,
+    "require_approval_for_production": false,
+    "max_prediction_batch_size": 100000
+  },
+
+  "deployment": {
+    "_comment": "Model deployment settings",
+    "environment": "development",
+    "_environment_options": ["development", "staging", "production"],
+    "deployment_strategy": "blue_green",
+    "_deployment_strategy_options": ["direct", "blue_green", "canary", "ab_test"],
+    "rollback_on_error": true,
+    "health_check_interval_minutes": 60,
+    "canary_traffic_percentage": 10
+  },
+
+  "metadata": {
+    "_comment": "Project metadata and versioning",
+    "project_name": "Snowflake Churn Prediction",
+    "project_version": "2.0.0",
+    "description": "End-to-end churn prediction pipeline using Snowpark ML and RFM analysis",
+    "owner": "Avinash Rai",
+    "team": "Analytics With Anand (AWA)",
+    "created_date": "2025-01-11",
+    "last_updated": "2025-01-11",
+    "repository": "https://github.com/yourusername/snowpark-churn-project",
+    "license": "CC0 (Public Domain)"
+  },
+
+  "experimental": {
+    "_comment": "Experimental features (use with caution)",
+    "enable_automl": false,
+    "automl_time_budget_hours": 2,
+    "enable_ensemble_models": false,
+    "ensemble_methods": ["voting", "stacking"],
+    "enable_neural_networks": false,
+    "enable_explainability": false,
+    "explainability_method": "shap"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/00_setup/snowpark_env_311/Scripts/python.exe",
+  "python.venvPath": "${workspaceFolder}/00_setup",
+  "terminal.integrated.env.windows": {
+    "VENV_PYTHON": "${workspaceFolder}\\00_setup\\snowpark_env_311\\Scripts\\python.exe"
+  }
+}

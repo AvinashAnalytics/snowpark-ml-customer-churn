@@ -1,0 +1,36 @@
+-- Set context
+USE ROLE CHURN_PROJECT_ROLE;
+USE WAREHOUSE CHURN_WH;
+USE DATABASE CHURN_DB;
+USE SCHEMA CHURN_SCHEMA;
+
+-- Create streams
+CREATE OR REPLACE STREAM RAW_DATA_STREAM 
+ON TABLE RAW_ONLINE_RETAIL
+COMMENT = 'Captures changes in raw retail data for automated processing';
+
+CREATE OR REPLACE STREAM RFM_FEATURES_STREAM
+ON TABLE RFM_FEATURES
+COMMENT = 'Captures changes in RFM features';
+
+-- Create root task
+CREATE OR REPLACE TASK TASK_ROOT
+    WAREHOUSE = CHURN_WH
+    SCHEDULE = 'USING CRON 0 * * * * America/New_York'  -- Every hour
+AS 
+    SELECT 1 as CHECK_STATUS;
+
+-- Create churn prediction task
+CREATE OR REPLACE TASK TASK_PREDICT_CHURN
+    WAREHOUSE = CHURN_WH
+    AFTER TASK_ROOT
+AS 
+    CALL SP_PREDICT_CHURN();
+
+-- Create retrain task
+CREATE OR REPLACE TASK TASK_RETRAIN_MODEL
+    WAREHOUSE = CHURN_WH
+    AFTER TASK_ROOT
+    SCHEDULE = 'USING CRON 0 0 * * 0 America/New_York'  -- Every Sunday at midnight
+AS 
+    CALL SP_RETRAIN_CHURN_MODEL();

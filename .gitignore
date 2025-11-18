@@ -1,0 +1,34 @@
+config/connection_config.json
+config*/
+config*
+logs/
+data/processed/
+models/
+outputs/
+__pycache__/
+*.pyc
+.env
+# Virtual environments
+
+# Virtual environments
+# Common names to ignore
+venv/
+.venv/
+env/
+venv.bak/
+snowpark_env/
+# Project-specific virtual environment (do not push)
+00_setup/snowpark_env_311/
+__pycache__/
+*.pyc
+
+# Data files
+data/
+logs/
+*.csv
+*.xlsx
+
+# Credentials
+00_setup/connection_config.json
+~/.kaggle/
+.kaggle/kaggle.json

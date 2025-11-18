@@ -1,0 +1,129 @@
+# Feature Engineering: RFM & Churn Preprocessing
+
+## Overview
+
+Production-grade Snowpark pipeline for customer RFM (Recency, Frequency, Monetary) feature engineering and churn prediction preparation.
+
+This module computes per-customer RFM metrics, scores customers into quintiles (1–5 where 5 = best), assigns business segments, detects anomalies, and persists artifacts to the feature store and churn-ready tables.
+
+Location: `src/02_feature_engineering/compute_rfm_snowpark.py`
+
+## What it does
+
+- Loads cleaned transactional data from `RAW_ONLINE_RETAIL` (or configured `raw_table`) using Snowpark
+- Cleans and filters invalid transactions
+- Computes per-customer aggregates: `RECENCY`, `FREQUENCY`, `MONETARY`, `AVG_ORDER_VALUE`, `UNIQUE_PRODUCTS`, etc.
+- Scores customers into quintiles (R_SCORE, F_SCORE, M_SCORE) with 5=best
+- Computes composite `RFM_SCORE` using configurable weights
+- Assigns human-friendly `CUSTOMER_SEGMENT` and `SEGMENT_DESCRIPTION`
+- Detects anomalies on `RFM_SCORE` using a server-side z-score fallback
+- Persists artifacts: `RFM_FEATURES`, `RFM_FEATURE_STORE`, `CHURN_PREPARED_DATA` (configurable)
+
+## Configuration
+
+The pipeline reads configuration using the repository's central loader. By default it will search `config/` and `00_setup/` locations. Key config values:
+
+- `tables.data_tables.raw_table` — source transactional table (default `RAW_ONLINE_RETAIL`)
+- `tables.data_tables.rfm_features_table` — target RFM table (default `RFM_FEATURES`)
+- `tables.data_tables.feature_store_table` — feature-store table (default `RFM_FEATURE_STORE`)
+- `tables.data_tables.churn_ready_table` — churn-ready table (default `CHURN_PREPARED_DATA`)
+- `rfm_config.weights` — weights for recency/frequency/monetary (defaults `0.3/0.3/0.4`)
+- `rfm_config.outlier_threshold_std_dev` — anomaly z-score threshold (default `3.0`)
+- `rfm_config.segment_thresholds` — optional segment thresholds (champion_min_score, loyal_min_score, etc.)
+
+Example config snippet (in `connection_config.json` or custom config):
+
+```json
+{
+  "tables": {
+    "data_tables": {
+      "raw_table": "RAW_ONLINE_RETAIL",
+      "rfm_features_table": "RFM_FEATURES",
+      "feature_store_table": "RFM_FEATURE_STORE",
+      "churn_ready_table": "CHURN_PREPARED_DATA"
+    }
+  },
+  "rfm_config": {
+    "weights": {"recency": 0.3, "frequency": 0.3, "monetary": 0.4},
+    "outlier_threshold_std_dev": 3.0
+  }
+}
+```
+
+## Quick Start
+
+Run the pipeline from `src/02_feature_engineering`.
+
+Dry-run (do not persist tables):
+
+```powershell
+cd src/02_feature_engineering
+D:\snowpark_churn_project\00_setup\snowpark_env_311\Scripts\python.exe compute_rfm_snowpark.py --no-persist
+```
+
+Run and persist artifacts:
+
+```powershell
+cd src/02_feature_engineering
+D:\snowpark_churn_project\00_setup\snowpark_env_311\Scripts\python.exe compute_rfm_snowpark.py
+```
+
+Custom config path:
+
+```powershell
+python compute_rfm_snowpark.py --config D:\path\to\my_config.json
+```
+
+## Validation & Tests
+
+1. Validate F/M scoring direction (top frequencies/spenders should have score = 5):
+
+```sql
+SELECT CUSTOMER_ID, FREQUENCY, F_SCORE
+FROM RFM_FEATURES
+ORDER BY FREQUENCY DESC
+LIMIT 20;
+```
+
+2. Validate composite score calculation:
+
+```sql
+SELECT CUSTOMER_ID, R_SCORE, F_SCORE, M_SCORE, RFM_SCORE,
+ROUND((R_SCORE * 0.3) + (F_SCORE * 0.3) + (M_SCORE * 0.4), 3) AS expected
+FROM RFM_FEATURES
+WHERE ABS(RFM_SCORE - expected) > 0.01;
+```
+
+3. Check anomaly counts (view generated if anomalies found):
+
+```sql
+SELECT COUNT(*) FROM VW_RFM_FEATURES_ANOMALIES;
+```
+
+## Notes & Rationale
+
+- NTILE behavior: NTILE assigns buckets in ORDER BY sequence from 1..N. The code ensures 5 represents the best value for each dimension.
+- Anomaly detection: The pipeline uses a server-side z-score fallback (configurable threshold). SNOWFLAKE.CORTEX scalar anomaly functions are not used because they are not present in public Cortex APIs.
+- Performance: The pipeline attempts to cache the source DataFrame to avoid double scans when available.
+- Temporary tables: intermediate temporary tables are cleaned up after use (DROP IF EXISTS) to prevent schema pollution.
+
+## Outputs
+
+- `RFM_FEATURES` (default) — full per-customer feature table
+- `RFM_FEATURE_STORE` — simplified features for model training
+- `CHURN_PREPARED_DATA` — churn-ready dataset for model input
+- `VW_RFM_FEATURES_ANOMALIES` — optional view/table joining anomalies back to features
+
+## Troubleshooting
+
+- "No rows left after cleaning": check `RAW_ONLINE_RETAIL` and filter conditions
+- "Champions empty": verify scoring direction (see validation queries)
+- Temporary tables left behind: run `SHOW TABLES LIKE '%_TMP_%';` and drop leftovers
+
+## Development / Tests
+
+- Unit tests for `PipelineConfig.from_dict()` and RFM weight normalization are recommended in `tests/`
+- Add CI job to run import smoke-tests and configuration validation
+
+---
+Generated by repository helper on 2025-11-18

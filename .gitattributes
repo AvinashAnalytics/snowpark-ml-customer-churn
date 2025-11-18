@@ -1,0 +1,21 @@
+# Enforce consistent line endings
+* text=auto
+
+# Ensure shell scripts keep LF (important on Windows)
+*.sh text eol=lf
+
+# Keep Python files with LF
+*.py text eol=lf
+
+# Treat binary files as binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+
+# Prevent conversion for certain generated files
+*.lock binary
+
+# Explicit config files
+config* text eol=lf
+00_setup/* text=auto
