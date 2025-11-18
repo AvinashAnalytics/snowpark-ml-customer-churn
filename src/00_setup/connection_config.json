@@ -8,9 +8,9 @@
 
   "connection": {
     "_comment": "Snowflake connection parameters - NEVER commit with real credentials!",
-    "account": "URVOWBF-QBB44119",
+    "account": "URVOWBF-*******",
     "user": "AVINASH",
-    "password": "aVINASH@123456",
+    "password": "a***********",
     "role": "CHURN_PROJECT_ROLE",
     "warehouse": "CHURN_WH",
     "database": "CHURN_DB",
